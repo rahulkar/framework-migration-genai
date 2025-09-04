@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Framework Migration Tool</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+        }
+        .progress-bar {
+            transition: width 0.5s ease-in-out;
+        }
+        .step-indicator {
+            transition: all 0.3s ease;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+        }
+        .step-indicator.active {
+            background-color: #374151;
+            color: white;
+            animation: pulse 2s infinite;
+        }
+        .step-indicator.completed {
+            background-color: #6b7280;
+            color: white;
+        }
+        .step-indicator.pending {
+            background-color: #9ca3af;
+        }
+        .workflow-step {
+            transition: all 0.3s ease;
+        }
+        .workflow-step.active {
+            background-color: #f0f9ff;
+            border-radius: 8px;
+            padding: 8px;
+            margin: -8px;
+        }
+        .workflow-step.completed {
+            opacity: 0.7;
+        }
+        .llm-message {
+            margin-bottom: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            animation: fadeIn 0.3s ease;
+        }
+        .llm-message.user {
+            background-color: #dbeafe;
+            border-left: 4px solid #3b82f6;
+        }
+        .llm-message.assistant {
+            background-color: #f0fdf4;
+            border-left: 4px solid #10b981;
+        }
+        .llm-message.system {
+            background-color: #fef3c7;
+            border-left: 4px solid #f59e0b;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        /* Expandable Conversation Styles */
+        .conversation-item {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        
+        .conversation-item:hover {
+            border-color: #d1d5db;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        
+        .conversation-header {
+            cursor: pointer;
+            padding: 12px 16px;
+            background: #f9fafb;
+            border-radius: 8px 8px 0 0;
+            transition: background-color 0.2s ease;
+        }
+        
+        .conversation-header:hover {
+            background: #f3f4f6;
+        }
+        
+        .conversation-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        
+        .conversation-content.expanded {
+            max-height: 500px;
+        }
+        
+        .conversation-details {
+            padding: 16px;
+            border-top: 1px solid #e5e7eb;
+        }
+        
+        .prompt-text, .response-text {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        
+        .expand-icon {
+            transition: transform 0.2s ease;
+        }
+        
+        .expand-icon.expanded {
+            transform: rotate(180deg);
+        }
+        
+        .token-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            background: #dbeafe;
+            color: #1e40af;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        
+        .typing-cursor {
+            color: #3b82f6;
+            font-weight: bold;
+            margin-left: 2px;
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+        
+        #streamingResponse {
+            transition: opacity 0.3s ease-in-out;
+        }
+        
+        #streamingText {
+            max-height: 200px;
+            overflow-y: auto;
+            word-wrap: break-word;
+        }
+        
+        .noir-theme {
+            background-color: #f9fafb;
+            color: #111827;
+        }
+        .noir-card {
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb;
+        }
+        .noir-button-primary {
+            background-color: #374151;
+            border-color: #374151;
+        }
+        .noir-button-primary:hover {
+            background-color: #1f2937;
+            border-color: #1f2937;
+        }
+        .noir-button-secondary {
+            background-color: #6b7280;
+            border-color: #6b7280;
+        }
+        .noir-button-secondary:hover {
+            background-color: #4b5563;
+            border-color: #4b5563;
+        }
+        
+        /* Fix for layout issues - ensure proper step visibility */
+        .step-content {
+            display: block;
+        }
+        .step-content.hidden {
+            display: none !important;
+            width: 100%;
+        }
+        
+        #step-config {
+            display: block;
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="noir-theme">
+    <div id="app">
+        <!-- Header -->
+        <header class="gradient-bg text-white shadow-lg">
+            <div class="container mx-auto px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <i class="fas fa-exchange-alt text-2xl"></i>
+                        <h1 class="text-2xl font-bold">Framework Migration Tool</h1>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <span class="text-sm opacity-90">Convert Selenium traces to modern frameworks</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="container mx-auto px-6 py-8">
+            <!-- Step Indicator -->
+            <div class="mb-8">
+                <div class="flex items-center justify-center space-x-3">
+                    <div class="step-indicator active flex items-center justify-center w-10 h-10 rounded-full bg-gray-300 text-gray-600 font-semibold">
+                        1
+                    </div>
+                    <div class="w-12 h-1 bg-gray-300"></div>
+                    <div class="step-indicator flex items-center justify-center w-10 h-10 rounded-full bg-gray-300 text-gray-600 font-semibold">
+                        2
+                    </div>
+                    <div class="w-12 h-1 bg-gray-300"></div>
+                    <div class="step-indicator flex items-center justify-center w-10 h-10 rounded-full bg-gray-300 text-gray-600 font-semibold">
+                        3
+                    </div>
+                    <div class="w-12 h-1 bg-gray-300"></div>
+                    <div class="step-indicator flex items-center justify-center w-10 h-10 rounded-full bg-gray-300 text-gray-600 font-semibold">
+                        4
+                    </div>
+                    <div class="w-12 h-1 bg-gray-300"></div>
+                    <div class="step-indicator flex items-center justify-center w-10 h-10 rounded-full bg-gray-300 text-gray-600 font-semibold">
+                        5
+                    </div>
+                </div>
+                <div class="flex justify-center mt-2">
+                    <div class="flex space-x-8 text-sm text-gray-600">
+                        <span>Upload</span>
+                        <span>Analyze</span>
+                        <span>Configure</span>
+                        <span>Convert</span>
+                        <span>Execute</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 1: Upload -->
+            <div id="step-upload" class="step-content">
+                <div class="max-w-2xl mx-auto">
+                    <div class="bg-white rounded-lg shadow-lg p-8 card-hover">
+                        <div class="text-center mb-6">
+                            <i class="fas fa-cloud-upload-alt text-4xl text-blue-500 mb-4"></i>
+                            <h2 class="text-2xl font-bold text-gray-800 mb-2">Upload Selenium Trace</h2>
+                            <p class="text-gray-600">Upload your seltrace.ndjson file to begin the migration process</p>
+                        </div>
+                        
+                        <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors">
+                            <input type="file" id="fileInput" accept=".json,.ndjson" class="hidden">
+                            <label for="fileInput" class="cursor-pointer">
+                                <i class="fas fa-file-upload text-3xl text-gray-400 mb-4"></i>
+                                <p class="text-lg text-gray-600 mb-2">Click to upload or drag and drop</p>
+                                <p class="text-sm text-gray-500">JSON or NDJSON files only</p>
+                            </label>
+                        </div>
+                        
+                        <div id="uploadProgress" class="hidden mt-4">
+                            <div class="bg-gray-200 rounded-full h-2">
+                                <div class="bg-blue-500 h-2 rounded-full progress-bar" style="width: 0%"></div>
+                            </div>
+                            <p class="text-sm text-gray-600 mt-2">Uploading and analyzing...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Analysis Results -->
+            <div id="step-analysis" class="step-content hidden">
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white rounded-lg shadow-lg p-8">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                            <i class="fas fa-chart-bar text-blue-500 mr-2"></i>
+                            Trace Analysis Results
+                        </h2>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                            <div class="bg-blue-50 rounded-lg p-6 text-center">
+                                <i class="fas fa-list-ol text-3xl text-blue-500 mb-2"></i>
+                                <div class="text-2xl font-bold text-blue-600" id="totalSteps">0</div>
+                                <div class="text-sm text-gray-600">Total Steps</div>
+                            </div>
+                            <div class="bg-green-50 rounded-lg p-6 text-center">
+                                <i class="fas fa-check-circle text-3xl text-green-500 mb-2"></i>
+                                <div class="text-2xl font-bold text-green-600" id="supportedSteps">0</div>
+                                <div class="text-sm text-gray-600">Supported Steps</div>
+                            </div>
+                            <div class="bg-yellow-50 rounded-lg p-6 text-center">
+                                <i class="fas fa-percentage text-3xl text-yellow-500 mb-2"></i>
+                                <div class="text-2xl font-bold text-yellow-600" id="conversionRate">0%</div>
+                                <div class="text-sm text-gray-600">Conversion Rate</div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-8">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">Action Breakdown</h3>
+                            <div id="actionBreakdown" class="space-y-2">
+                                <!-- Action breakdown will be populated here -->
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-center">
+                            <button id="proceedToConvert" class="noir-button-primary hover:noir-button-primary text-white px-8 py-3 rounded-lg font-semibold transition-colors">
+                                <i class="fas fa-arrow-right mr-2"></i>
+                                Proceed to Framework Selection
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Ollama Configuration -->
+            <div id="step-config" class="step-content hidden">
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white rounded-lg shadow-lg p-8">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                            <i class="fas fa-robot text-blue-500 mr-2"></i>
+                            AI Configuration
+                        </h2>
+                        
+                        <!-- Ollama Connection -->
+                        <div class="mb-8">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">Ollama Server Connection</h3>
+                            <div class="flex items-center space-x-4 mb-4">
+                                <input type="url" id="ollamaUrl" placeholder="http://localhost:11434" 
+                                       class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <button id="testConnection" class="noir-button-secondary text-white px-6 py-2 rounded-lg font-semibold transition-colors">
+                                    <i class="fas fa-plug mr-2"></i>
+                                    Test Connection
+                                </button>
+                            </div>
+                            <div id="connectionStatus" class="text-sm text-gray-600">
+                                <i class="fas fa-info-circle mr-1"></i>
+                                Enter your Ollama server URL and test the connection
+                            </div>
+                        </div>
+                        
+                        <!-- Model Selection -->
+                        <div id="modelSelection" class="mb-8 hidden">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">Select AI Model</h3>
+                            <div id="modelOptions" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <!-- Model options will be populated here -->
+                            </div>
+                        </div>
+                        
+                        <!-- Framework and Language Selection -->
+                        <div id="frameworkLanguageSelection" class="mb-8 hidden">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                <!-- Target Framework -->
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Target Framework</h3>
+                                    <div id="frameworkOptions" class="space-y-3">
+                                        <!-- Framework options will be populated here -->
+                                    </div>
+                                </div>
+                                
+                                <!-- Programming Language -->
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Programming Language</h3>
+                                    <div id="languageOptions" class="space-y-3">
+                                        <!-- Language options will be populated here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Test Framework Selection -->
+                        <div id="testFrameworkSelection" class="mb-8 hidden">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">Test Framework</h3>
+                            <div id="testFrameworkOptions" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <!-- Test framework options will be populated here -->
+                            </div>
+                        </div>
+                        
+                        <!-- Output Directory (Bonus Feature) -->
+                        <div id="outputDirectorySelection" class="mb-8">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                                <i class="fas fa-folder mr-2 text-blue-600"></i>
+                                Output Directory (Optional)
+                            </h3>
+                            <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                                <div class="flex items-center space-x-4 mb-3">
+                                    <input type="text" id="outputDirectory" placeholder="Leave empty to use default location" 
+                                           class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                    <button id="browseDirectory" class="noir-button-secondary text-white px-6 py-2 rounded-lg font-semibold transition-colors hover:bg-blue-700">
+                                        <i class="fas fa-folder-open mr-2"></i>
+                                        Browse
+                                    </button>
+                                </div>
+                                <div class="text-sm text-gray-600">
+                                    <i class="fas fa-info-circle mr-1 text-blue-500"></i>
+                                    Specify where to save the generated test files. Click Browse for suggested locations or enter a custom path.
+                                </div>
+                                <div class="text-xs text-gray-500 mt-2">
+                                    <i class="fas fa-lightbulb mr-1"></i>
+                                    <strong>Bonus:</strong> Custom output directories enable page object analysis and reuse detection.
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-center">
+                            <button id="proceedToConversion" class="noir-button-primary hover:noir-button-primary text-white px-8 py-3 rounded-lg font-semibold transition-colors disabled:opacity-50" disabled>
+                                <i class="fas fa-arrow-right mr-2"></i>
+                                Proceed to Conversion
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Step 4: Conversion Progress and Results -->
+            <div id="step-conversion" class="step-content hidden">
+                <div class="max-w-7xl mx-auto">
+                    <!-- Header -->
+                    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+                        <h2 class="text-3xl font-bold text-gray-800 mb-2">
+                            <i class="fas fa-magic text-blue-500 mr-3"></i>
+                            AI-Powered Conversion Dashboard
+                        </h2>
+                        <p class="text-gray-600">Real-time monitoring of AI conversion process with detailed LLM interactions</p>
+                    </div>
+
+                    <!-- Main Dashboard Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        
+                        <!-- Left Column: Workflow & Progress -->
+                        <div class="lg:col-span-1 space-y-6">
+                            
+                            <!-- Workflow Visualization -->
+                            <div class="bg-white rounded-lg shadow-lg p-6">
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                                    <i class="fas fa-sitemap text-indigo-500 mr-2"></i>
+                                    Conversion Workflow
+                                </h3>
+                                <div id="workflowSteps" class="space-y-4">
+                                    <div class="workflow-step" data-step="initialization">
+                                        <div class="flex items-center space-x-3">
+                                            <div class="step-indicator pending">
+                                                <i class="fas fa-play"></i>
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="font-medium text-gray-800">Initialize</div>
+                                                <div class="text-sm text-gray-500">Reading trace file</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="workflow-step" data-step="ai_generation">
+                                        <div class="flex items-center space-x-3">
+                                            <div class="step-indicator pending">
+                                                <i class="fas fa-brain"></i>
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="font-medium text-gray-800">AI Generation</div>
+                                                <div class="text-sm text-gray-500">Converting with LLM</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="workflow-step" data-step="page_objects">
+                                        <div class="flex items-center space-x-3">
+                                            <div class="step-indicator pending">
+                                                <i class="fas fa-puzzle-piece"></i>
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="font-medium text-gray-800">Page Objects</div>
+                                                <div class="text-sm text-gray-500">Analyzing patterns</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="workflow-step" data-step="completion">
+                                        <div class="flex items-center space-x-3">
+                                            <div class="step-indicator pending">
+                                                <i class="fas fa-check"></i>
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="font-medium text-gray-800">Complete</div>
+                                                <div class="text-sm text-gray-500">Finalizing output</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Live Statistics -->
+                            <div class="bg-white rounded-lg shadow-lg p-6">
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                                    <i class="fas fa-chart-line text-green-500 mr-2"></i>
+                                    Live Statistics
+                                </h3>
+                                <div class="space-y-4">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-gray-600">Progress</span>
+                                        <div class="flex items-center space-x-2">
+                                            <div class="w-24 bg-gray-200 rounded-full h-2">
+                                                <div class="bg-blue-600 h-2 rounded-full transition-all duration-300" id="progressBar" style="width: 0%"></div>
+                                            </div>
+                                            <span class="text-sm font-medium" id="progressPercent">0%</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-gray-600">Elapsed Time</span>
+                                        <span class="text-sm font-medium" id="elapsedTime">00:00</span>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-gray-600">LLM Calls</span>
+                                        <span class="text-sm font-medium" id="llmCallCount">0</span>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-gray-600">Generated Lines</span>
+                                        <span class="text-sm font-medium" id="generatedLines">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Column: LLM Interaction Window -->
+                        <div class="lg:col-span-2">
+                            <div class="bg-white rounded-lg shadow-lg h-full flex flex-col">
+                                <div class="p-6 border-b border-gray-200">
+                                    <div class="flex items-center justify-between">
+                                        <h3 class="text-lg font-semibold text-gray-800">
+                                            <i class="fas fa-comments text-purple-500 mr-2"></i>
+                                            LLM Interaction Window
+                                        </h3>
+                                        <div class="flex items-center space-x-2">
+                                            <span class="text-sm text-gray-500" id="currentModel">Model: -</span>
+                                            <div class="flex items-center space-x-1">
+                                                <div class="w-2 h-2 bg-gray-400 rounded-full" id="llmConnectionIndicator"></div>
+                                                <span class="text-xs text-gray-500" id="connectionStatusText">Disconnected</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="flex-1 p-6 overflow-hidden">
+                                    <div id="llmInteractionContainer" class="h-full flex flex-col">
+                                        
+                                        <!-- Current Status -->
+                                        <div class="mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                            <div class="flex items-center space-x-2">
+                                                <div class="animate-spin w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full" id="statusSpinner"></div>
+                                                <span class="text-sm font-medium text-blue-800" id="currentStatus">Initializing AI conversion...</span>
+                                            </div>
+                                        </div>
+
+                                        <!-- LLM Conversation Log -->
+                                        <div class="flex-1 overflow-y-auto space-y-3" id="llmConversationLog">
+                                            <div class="text-center text-gray-500 py-8" id="waitingMessage">
+                                                <i class="fas fa-robot text-4xl mb-2"></i>
+                                                <p>Waiting for AI conversion to start...</p>
+                                            </div>
+                                        </div>
+
+                                        <!-- Streaming Response Area -->
+                                        <div id="streamingResponse" class="hidden mt-4 p-4 bg-gray-50 rounded-lg border">
+                                            <div class="flex items-center space-x-2 mb-2">
+                                                <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                                                <span class="text-sm font-medium text-gray-700">
+                                                    <span id="streamingModel">AI</span> is responding...
+                                                </span>
+                                            </div>
+                                            <div class="text-sm text-gray-800 font-mono" id="streamingText"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Section: Results & Actions -->
+                    <div class="mt-6 space-y-6">
+                        
+                        <!-- Conversion Results -->
+                        <div id="conversionResults" class="bg-white rounded-lg shadow-lg p-6 hidden">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                                <i class="fas fa-code text-green-500 mr-2"></i>
+                                Generated Test Code
+                            </h3>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                <div>
+                                    <div class="bg-gray-900 rounded-lg p-4 overflow-x-auto max-h-96">
+                                        <pre><code id="generatedCode" class="text-green-400 text-sm"></code></pre>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div id="conversionStats" class="grid grid-cols-2 gap-4">
+                                        <div class="bg-blue-50 rounded-lg p-4 text-center">
+                                            <i class="fas fa-code text-2xl text-blue-500 mb-2"></i>
+                                            <div class="text-xl font-bold text-blue-600" id="totalLines">0</div>
+                                            <div class="text-xs text-gray-600">Total Lines</div>
+                                        </div>
+                                        <div class="bg-green-50 rounded-lg p-4 text-center">
+                                            <i class="fas fa-robot text-2xl text-green-500 mb-2"></i>
+                                            <div class="text-lg font-bold text-green-600" id="modelUsed">-</div>
+                                            <div class="text-xs text-gray-600">AI Model</div>
+                                        </div>
+                                        <div class="bg-purple-50 rounded-lg p-4 text-center">
+                                            <i class="fas fa-layer-group text-2xl text-purple-500 mb-2"></i>
+                                            <div class="text-lg font-bold text-purple-600" id="frameworkUsed">-</div>
+                                            <div class="text-xs text-gray-600">Framework</div>
+                                        </div>
+                                        <div class="bg-yellow-50 rounded-lg p-4 text-center">
+                                            <i class="fas fa-puzzle-piece text-2xl text-yellow-500 mb-2"></i>
+                                            <div class="text-xl font-bold text-yellow-600" id="pageObjects">0</div>
+                                            <div class="text-xs text-gray-600">Page Objects</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Generated Code Preview -->
+                        <div id="codePreview" class="mb-8 hidden">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">Generated Test Code</h3>
+                            <div class="bg-gray-900 rounded-lg p-4 overflow-x-auto">
+                                <pre><code id="generatedCode" class="text-green-400 text-sm"></code></pre>
+                            </div>
+                        </div>
+                        
+                        <!-- Page Object Analysis (Bonus Feature) -->
+                        <div id="pageObjectAnalysis" class="mb-8 hidden">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">Page Object Analysis</h3>
+                            <div id="pageObjectResults" class="bg-gray-50 rounded-lg p-4">
+                                <!-- Page object analysis results will be populated here -->
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-center space-x-4">
+                            <button id="downloadTest" class="noir-button-secondary text-white px-6 py-3 rounded-lg font-semibold transition-colors hidden">
+                                <i class="fas fa-download mr-2"></i>
+                                Download Test
+                            </button>
+                            <button id="proceedToExecution" class="noir-button-primary hover:noir-button-primary text-white px-8 py-3 rounded-lg font-semibold transition-colors hidden">
+                                <i class="fas fa-play mr-2"></i>
+                                Execute Test
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 5: Execute Test -->
+            <div id="step-execute" class="step-content hidden">
+                <div class="max-w-6xl mx-auto">
+                    <div class="bg-white rounded-lg shadow-lg p-8">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                            <i class="fas fa-check-circle text-green-500 mr-2"></i>
+                            Conversion Complete
+                        </h2>
+                        
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            <!-- Conversion Stats -->
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4">Conversion Statistics</h3>
+                                <div id="conversionStats" class="space-y-3">
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div class="bg-blue-50 rounded-lg p-4 text-center">
+                                            <div class="text-2xl font-bold text-blue-600" id="totalLines">0</div>
+                                            <div class="text-sm text-gray-600">Total Lines</div>
+                                        </div>
+                                        <div class="bg-green-50 rounded-lg p-4 text-center">
+                                            <div class="text-2xl font-bold text-green-600" id="codeLines">0</div>
+                                            <div class="text-sm text-gray-600">Code Lines</div>
+                                        </div>
+                                        <div class="bg-yellow-50 rounded-lg p-4 text-center">
+                                            <div class="text-2xl font-bold text-yellow-600" id="commentLines">0</div>
+                                            <div class="text-sm text-gray-600">Comments</div>
+                                        </div>
+                                        <div class="bg-purple-50 rounded-lg p-4 text-center">
+                                            <div class="text-2xl font-bold text-purple-600" id="pageObjects">0</div>
+                                            <div class="text-sm text-gray-600">Page Objects</div>
+                                        </div>
+                                    </div>
+                                    <div class="mt-4 space-y-2 text-sm text-gray-600">
+                                        <div class="flex justify-between">
+                                            <span>Model Used:</span>
+                                            <span id="modelUsed" class="font-semibold">-</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span>Framework:</span>
+                                            <span id="frameworkUsed" class="font-semibold">-</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span>Reusable Page Objects:</span>
+                                            <span id="reusablePageObjects" class="font-semibold">0</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span>Conversion Time:</span>
+                                            <span id="conversionTime" class="font-semibold">-</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span>File Size:</span>
+                                            <span id="fileSize" class="font-semibold">-</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-6 space-y-3">
+                                    <button id="downloadTest" class="w-full noir-button-secondary hover:noir-button-secondary text-white px-6 py-3 rounded-lg font-semibold transition-colors">
+                                        <i class="fas fa-download mr-2"></i>
+                                        Download Generated Test
+                                    </button>
+                                    
+                                    <!-- Execution Options -->
+                                    <div class="bg-gray-50 rounded-lg p-4 mb-3">
+                                        <h4 class="text-sm font-semibold text-gray-700 mb-3">Execution Options</h4>
+                                        <div class="flex items-center space-x-3">
+                                            <label class="flex items-center cursor-pointer">
+                                                <input type="checkbox" id="headlessToggle" class="form-checkbox h-4 w-4 text-gray-600 rounded border-gray-300 focus:ring-gray-500">
+                                                <span class="ml-2 text-sm text-gray-700">Run in headless mode</span>
+                                            </label>
+                                            <div class="text-xs text-gray-500">
+                                                <i class="fas fa-info-circle mr-1"></i>
+                                                Headless mode runs tests without opening browser windows
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <button id="executeTest" class="w-full noir-button-primary hover:noir-button-primary text-white px-6 py-3 rounded-lg font-semibold transition-colors">
+                                        <i class="fas fa-play mr-2"></i>
+                                        Execute Test
+                                    </button>
+                                    <button id="startNew" class="w-full noir-button-secondary hover:noir-button-secondary text-white px-6 py-3 rounded-lg font-semibold transition-colors">
+                                        <i class="fas fa-plus mr-2"></i>
+                                        Start New Conversion
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Generated Code Preview -->
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4">Generated Test Code</h3>
+                                <div class="bg-gray-900 rounded-lg p-4 overflow-auto max-h-96">
+                                    <pre id="generatedCode" class="text-green-400 text-sm font-mono"></pre>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Execution Results -->
+                        <div id="executionResults" class="hidden mt-8">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                                <i class="fas fa-terminal mr-2"></i>
+                                Execution Results
+                            </h3>
+                            <div class="bg-gray-900 rounded-lg p-4">
+                                <pre id="executionOutput" class="text-white text-sm font-mono"></pre>
+                            </div>
+                        </div>
+                        
+                        <!-- Server Logs -->
+                        <div id="serverLogs" class="hidden mt-8">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-semibold text-gray-800">
+                                    <i class="fas fa-server mr-2"></i>
+                                    Server Logs
+                                </h3>
+                                <button id="refreshLogs" class="noir-button-secondary hover:noir-button-secondary text-white px-3 py-1 rounded text-sm transition-colors">
+                                    <i class="fas fa-sync-alt mr-1"></i>
+                                    Refresh
+                                </button>
+                            </div>
+                            <div class="bg-gray-900 rounded-lg p-4 max-h-64 overflow-y-auto">
+                                <pre id="serverLogsOutput" class="text-green-400 text-sm font-mono"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
